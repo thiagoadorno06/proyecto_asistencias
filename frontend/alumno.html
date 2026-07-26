@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Alumno</title>
+    <link rel="stylesheet" href="css/alumno.css">
+    <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo"><span>🎓</span> Asistencias</div>
+        <nav>
+            <div class="nav-item active"><span>📋</span> Mis clases</div>
+        </nav>
+        <div class="nav-bottom">
+            <div class="nav-item" onclick="cerrarSesion()"><span>🚪</span> Cerrar sesión</div>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="topbar">
+            <h2>Mis clases activas</h2>
+            <div class="user-info">
+                <span id="nombre-usuario"></span>
+                <div class="avatar" id="avatar-inicial"></div>
+            </div>
+        </div>
+
+        <div id="clases-container">
+            <p class="empty-state">Cargando clases...</p>
+        </div>
+
+        <div id="mensaje-container"></div>
+    </div>
+
+    <script src="js/alumno.js"></script>
+    <script type="module">
+    import { createChat } from 'https://cdn.jsdelivr.net/npm/@n8n/chat/dist/chat.bundle.es.js';
+    
+    const usuario = JSON.parse(localStorage.getItem("usuario"));
+    
+    createChat({
+        webhookUrl: 'http://192.168.0.100:5678/webhook/00efa855-c2ae-49bc-852b-7e4058e29c58/chat',
+        mode: 'popup',
+        showWelcomeScreen: false,
+        sessionIdStorage: {
+            getSessionId: () => `${usuario.id}_${Date.now()}`,
+        },
+        initialMessages: [
+            `Hola ${usuario ? usuario.nombre : ''}! Soy tu asistente de asistencias 👋`,
+            '¿En qué puedo ayudarte?'
+        ],
+        i18n: {
+            en: {
+                title: 'Asistente de Asistencias',
+                subtitle: 'Consultá tus asistencias',
+                inputPlaceholder: 'Escribí tu pregunta...',
+                getStarted: 'Nueva conversación',
+                closeButtonTooltip: 'Cerrar'
+            }
+        }
+    });
+</script>
+</body>
+</html>

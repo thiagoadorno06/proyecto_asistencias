@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Administrador</title>
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo"><span>🎓</span> Asistencias</div>
+        <nav>
+            <div class="nav-item active" onclick="mostrarTab('clases', this)"><span>📋</span> Clases</div>
+            <div class="nav-item" onclick="mostrarTab('alumnos', this)"><span>👥</span> Alumnos</div>
+        </nav>
+        <div class="nav-bottom">
+            <div class="nav-item" onclick="cerrarSesion()"><span>🚪</span> Cerrar sesión</div>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="topbar">
+            <h2 id="titulo-seccion">Clases</h2>
+            <div class="user-info">
+                <span id="nombre-usuario"></span>
+                <div class="avatar" id="avatar-inicial"></div>
+            </div>
+        </div>
+
+        <!-- TAB CLASES -->
+        <div id="tab-clases" class="tab-content active">
+            <div class="card">
+                <div class="card-title">Iniciar nueva clase</div>
+                <div class="selects-grid">
+                    <div>
+                        <select id="select-carrera" onchange="cargarAnios()">
+                            <option value="">Carrera</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="select-anio" onchange="cargarCursos()" disabled>
+                            <option value="">Año</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="select-curso" onchange="cargarMaterias()" disabled>
+                            <option value="">Curso</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="select-materia" onchange="habilitarBoton()" disabled>
+                            <option value="">Materia</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-primary" id="btn-iniciar" onclick="iniciarClase()" disabled>
+                    ▶ Iniciar clase
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Clases activas</div>
+                <div id="clases-activas"><p class="empty-state">No hay clases activas.</p></div>
+            </div>
+
+            <div id="asistencias-container"></div>
+        </div>
+
+        <!-- TAB ALUMNOS -->
+        <div id="tab-alumnos" class="tab-content">
+            <div class="card">
+                <div class="card-title">Registrar nuevo alumno</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nombre completo</label>
+                        <input type="text" id="alumno-nombre" placeholder="Juan Pérez" />
+                    </div>
+                    <div class="form-group">
+                        <label>Correo electrónico</label>
+                        <input type="email" id="alumno-correo" placeholder="juan@facultad.com" />
+                    </div>
+                    <div class="form-group">
+                        <label>Contraseña</label>
+                        <input type="password" id="alumno-password" placeholder="••••••••" />
+                    </div>
+                    <div class="form-group">
+                        <label>Carrera</label>
+                        <select id="alumno-carrera" onchange="cargarAniosAlumno()">
+                            <option value="">Seleccioná una carrera</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Año</label>
+                        <select id="alumno-anio" onchange="cargarCursosAlumno()" disabled>
+                            <option value="">Seleccioná un año</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Curso</label>
+                        <select id="alumno-curso" onchange="cargarMateriasAlumno()" disabled>
+                            <option value="">Seleccioná un curso</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="materias-alumno-container" style="display:none; margin-bottom: 16px;">
+                    <label style="display:block; font-size:12px; font-weight:600; color:#64748b; margin-bottom:10px; text-transform:uppercase; letter-spacing:0.05em;">Materias que cursa</label>
+                    <div id="materias-checkboxes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;"></div>
+                </div>
+                <button class="btn-primary" onclick="registrarAlumno()">+ Registrar alumno</button>
+                <p id="msg-alumno" style="margin-top: 12px; font-size: 14px;"></p>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Alumnos registrados</div>
+                <div id="lista-alumnos"><p class="empty-state">Cargando alumnos...</p></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/admin.js"></script>
+</body>
+</html>
