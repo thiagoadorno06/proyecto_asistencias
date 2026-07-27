@@ -138,21 +138,21 @@ async function verAsistencias(claseId, nombreMateria) {
         </div>`;
 }
 
+// ── VISTA Y TEMPORIZADOR DE CLASES ACTIVAS CORREGIDO ──
+
 async function cargarClasesActivas() {
     const res = await fetch("http://192.168.0.100:8000/clases-activas");
     const clases = await res.json();
     const container = document.getElementById("clases-activas");
 
-    if (clases.length === 0) {
+    if (!clases || clases.length === 0) {
         container.innerHTML = "<p class='empty-state'>No hay clases activas.</p>";
         return;
     }
 
     container.innerHTML = clases.map(clase => {
-        const fechaClase = new Date(clase.fecha);
-        const fin = new Date(fechaClase.getTime() + 15 * 60000);
-        const ahora = new Date();
-        const restantes = Math.max(0, Math.floor((fin - ahora) / 1000));
+        // Leemos segundos_restantes (o 900 de fallback)
+        const restantes = typeof clase.segundos_restantes === "number" ? clase.segundos_restantes : 900;
         const mins = Math.floor(restantes / 60).toString().padStart(2, "0");
         const segs = (restantes % 60).toString().padStart(2, "0");
 
@@ -163,7 +163,7 @@ async function cargarClasesActivas() {
                     <p>${clase.curso ? 'Curso ' + clase.curso : ''}</p>
                 </div>
                 <div class="clase-actions">
-                    <span class="timer" id="timer-${clase.id}">⏱ ${mins}:${segs}</span>
+                    <span class="timer" id="timer-${clase.id}" data-segundos="${restantes}">⏱ ${mins}:${segs}</span>
                     <span class="badge badge-blue">Activa</span>
                     <button class="btn-sm btn-info" onclick="verAsistencias(${clase.id}, '${clase.materia}')">Ver</button>
                     <button class="btn-sm btn-danger" onclick="cerrarClase(${clase.id})">Cerrar</button>
@@ -171,22 +171,27 @@ async function cargarClasesActivas() {
             </div>`;
     }).join("");
 
-    iniciarTimers(clases);
+    iniciarTimers();
 }
 
-function iniciarTimers(clases) {
+function iniciarTimers() {
     if (intervalTimer) clearInterval(intervalTimer);
+    
     intervalTimer = setInterval(() => {
-        clases.forEach(clase => {
-            const el = document.getElementById(`timer-${clase.id}`);
-            if (!el) return;
-            const fechaClase = new Date(clase.fecha);
-            const fin = new Date(fechaClase.getTime() + 15 * 60000);
-            const restantes = Math.max(0, Math.floor((fin - new Date()) / 1000));
-            const mins = Math.floor(restantes / 60).toString().padStart(2, "0");
-            const segs = (restantes % 60).toString().padStart(2, "0");
-            el.textContent = `⏱ ${mins}:${segs}`;
-            if (restantes === 0) {
+        const timers = document.querySelectorAll(".timer");
+        
+        timers.forEach(el => {
+            let segundos = parseInt(el.getAttribute("data-segundos"), 10);
+            if (isNaN(segundos)) segundos = 900;
+
+            if (segundos > 0) {
+                segundos--;
+                el.setAttribute("data-segundos", segundos);
+                
+                const mins = Math.floor(segundos / 60).toString().padStart(2, "0");
+                const segs = (segundos % 60).toString().padStart(2, "0");
+                el.textContent = `⏱ ${mins}:${segs}`;
+            } else {
                 clearInterval(intervalTimer);
                 cargarClasesActivas();
             }

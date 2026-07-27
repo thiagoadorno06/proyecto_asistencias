@@ -6,8 +6,10 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from math import radians, sin, cos, sqrt, atan2
-from datetime import datetime, timedelta
+from typing import Optional
+from datetime import datetime, timedelta, timezone
 import os
+import time
 
 load_dotenv()
 
@@ -51,8 +53,8 @@ class LoginData(BaseModel):
 class AsistenciaData(BaseModel):
     usuario_id: int
     clase_id: int
-    latitud: float
-    longitud: float
+    latitud: Optional[float] = 0.0
+    longitud: Optional[float] = 0.0
 
 class InscripcionData(BaseModel):
     usuario_id: int
@@ -110,7 +112,6 @@ def get_materias(anio_id: int):
 def iniciar_clase(materia_id: int, curso_id: int):
     db = SessionLocal()
 
-    # Verificar si ya hay una clase activa para este curso
     clase_activa = db.query(Clase).filter(
         Clase.curso_id == curso_id,
         Clase.activa == True
@@ -120,7 +121,13 @@ def iniciar_clase(materia_id: int, curso_id: int):
         db.close()
         raise HTTPException(status_code=400, detail="Ya hay una clase activa para este curso")
 
-    nueva_clase = Clase(materia_id=materia_id, curso_id=curso_id, activa=True)
+    nueva_clase = Clase(
+        materia_id=materia_id, 
+        curso_id=curso_id, 
+        activa=True, 
+        fecha=datetime.now()
+    )
+    
     db.add(nueva_clase)
     db.commit()
     db.refresh(nueva_clase)
@@ -139,48 +146,66 @@ def cerrar_clase(clase_id: int):
     db.close()
     return {"mensaje": "Clase cerrada correctamente"}
 
+# --- CLASES ACTIVAS SECRETARÍA ---
 @app.get("/clases-activas")
 def clases_activas():
     db = SessionLocal()
-
-    # Cerrar automáticamente clases de más de 15 minutos
-    limite = datetime.utcnow() - timedelta(minutes=15)
-    clases_vencidas = db.query(Clase).filter(
-        Clase.activa == True,
-        Clase.fecha < limite
-    ).all()
-    for clase in clases_vencidas:
-        clase.activa = False
-    db.commit()
+    ahora_timestamp = time.time()  # Tiempo actual exacto en segundos
 
     clases = db.query(Clase, Materia, Curso).join(
         Materia, Clase.materia_id == Materia.id
     ).join(
         Curso, Clase.curso_id == Curso.id
     ).filter(Clase.activa == True).all()
-    db.close()
 
-    return [{
-        "id": c.id,
-        "materia": m.nombre,
-        "curso": cu.nombre,
-        "fecha": c.fecha
-    } for c, m, cu in clases]
+    resultado = []
+    for c, m, cu in clases:
+        if c.fecha:
+            # Convertimos la fecha de la base de datos a timestamp UNIX
+            inicio_timestamp = c.fecha.timestamp()
+            transcurrido = ahora_timestamp - inicio_timestamp
+            
+            # 15 minutos = 900 segundos
+            segundos_restantes = int(900 - transcurrido)
+
+            # Si ya pasaron los 15 minutos (o es negativo), cerramos la clase automáticamente
+            if segundos_restantes <= 0:
+                c.activa = False
+                db.commit()
+                continue
+        else:
+            segundos_restantes = 900
+
+        resultado.append({
+            "id": c.id,
+            "materia": m.nombre,
+            "curso": cu.nombre,
+            "segundos_restantes": segundos_restantes
+        })
+
+    db.close()
+    return resultado
 
 # --- ASISTENCIAS ---
 @app.post("/registrar-asistencia")
 def registrar_asistencia(datos: AsistenciaData, request: Request):
     db = SessionLocal()
-    ip = request.client.host
+    
+    # Capturar IP real (soporta proxies / Docker)
+    x_forwarded_for = request.headers.get("X-Forwarded-For")
+    if x_forwarded_for:
+        ip = x_forwarded_for.split(",")[0].strip()
+    else:
+        ip = request.client.host
 
-    # Verificar IP duplicada
+    # 1. Verificar si la IP ya fue usada en esta clase por otro alumno
     registro_existente = db.query(Asistencia).filter(
         Asistencia.clase_id == datos.clase_id,
         Asistencia.ip == ip
     ).first()
     sospechoso = True if registro_existente else False
 
-    # Verificar si el alumno ya registró asistencia
+    # 2. Verificar si el alumno ya registró asistencia en esta clase
     ya_registro = db.query(Asistencia).filter(
         Asistencia.clase_id == datos.clase_id,
         Asistencia.usuario_id == datos.usuario_id
@@ -189,12 +214,7 @@ def registrar_asistencia(datos: AsistenciaData, request: Request):
         db.close()
         raise HTTPException(status_code=400, detail="Ya registraste asistencia para esta clase")
 
-    # Validar distancia
-    distancia = calcular_distancia(FACULTAD_LAT, FACULTAD_LON, datos.latitud, datos.longitud)
-    if distancia > 50000:
-        db.close()
-        raise HTTPException(status_code=400, detail=f"Estás demasiado lejos de la facultad ({int(distancia)} metros)")
-
+    # Guardar asistencia (la ubicación se guarda por defecto en 0.0)
     asistencia = Asistencia(
         usuario_id=datos.usuario_id,
         clase_id=datos.clase_id,
@@ -317,27 +337,17 @@ def eliminar_alumno(usuario_id: int):
     db.close()
     return {"mensaje": "Alumno eliminado correctamente"}
 
+# --- CLASES ACTIVAS ALUMNO ---
 @app.get("/clases-activas-alumno/{usuario_id}")
 def clases_activas_alumno(usuario_id: int):
     db = SessionLocal()
+    ahora_timestamp = time.time()
 
-    # Cerrar clases vencidas
-    limite = datetime.utcnow() - timedelta(minutes=15)
-    clases_vencidas = db.query(Clase).filter(
-        Clase.activa == True,
-        Clase.fecha < limite
-    ).all()
-    for clase in clases_vencidas:
-        clase.activa = False
-    db.commit()
-
-    # Obtener materias del alumno
     inscripciones = db.query(Inscripcion).filter(
         Inscripcion.usuario_id == usuario_id
     ).all()
     materia_ids = [i.materia_id for i in inscripciones]
 
-    # Obtener clases activas de esas materias
     clases = db.query(Clase, Materia, Curso).join(
         Materia, Clase.materia_id == Materia.id
     ).join(
@@ -346,11 +356,27 @@ def clases_activas_alumno(usuario_id: int):
         Clase.activa == True,
         Clase.materia_id.in_(materia_ids)
     ).all()
-    db.close()
 
-    return [{
-        "id": c.id,
-        "materia": m.nombre,
-        "curso": cu.nombre,
-        "fecha": c.fecha
-    } for c, m, cu in clases]
+    resultado = []
+    for c, m, cu in clases:
+        if c.fecha:
+            inicio_timestamp = c.fecha.timestamp()
+            transcurrido = ahora_timestamp - inicio_timestamp
+            segundos_restantes = int(900 - transcurrido)
+
+            if segundos_restantes <= 0:
+                c.activa = False
+                db.commit()
+                continue
+        else:
+            segundos_restantes = 900
+
+        resultado.append({
+            "id": c.id,
+            "materia": m.nombre,
+            "curso": cu.nombre,
+            "segundos_restantes": segundos_restantes
+        })
+
+    db.close()
+    return resultado
