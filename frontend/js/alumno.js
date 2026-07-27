@@ -12,7 +12,7 @@ function cerrarSesion() {
 }
 
 async function cargarClases() {
-    const res = await fetch(`http://127.0.0.1:8000/clases-activas-alumno/${usuario.id}`);
+    const res = await fetch(`http://192.168.0.100:8000/clases-activas-alumno/${usuario.id}`);
     const clases = await res.json();
     const container = document.getElementById("clases-container");
 
@@ -78,7 +78,7 @@ async function confirmarAsistencia(claseId) {
 
         btn.textContent = "Registrando...";
 
-        const res = await fetch("http://127.0.0.1:8000/registrar-asistencia", {
+        const res = await fetch("http://192.168.0.100:8000/registrar-asistencia", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

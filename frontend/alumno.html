@@ -41,7 +41,7 @@
     const usuario = JSON.parse(localStorage.getItem("usuario"));
     
     createChat({
-        webhookUrl: 'http://192.168.0.100:5678/webhook/00efa855-c2ae-49bc-852b-7e4058e29c58/chat',
+        webhookUrl: 'http://192.168.0.100:5678/webhook/607c2c9f-61c7-47f7-939c-d0e11dc61c45/chat',
         mode: 'popup',
         showWelcomeScreen: false,
         sessionIdStorage: {
@@ -61,6 +61,23 @@
             }
         }
     });
+</script>
+<script>
+const observer = new MutationObserver(() => {
+    const chatWindow = document.querySelector('.chat-window');
+    const main = document.querySelector('.main');
+    const sidebar = document.querySelector('.sidebar');
+    
+    if (chatWindow && chatWindow.style.display !== 'none') {
+        main.style.visibility = 'hidden';
+        sidebar.style.visibility = 'hidden';
+    } else {
+        main.style.visibility = 'visible';
+        sidebar.style.visibility = 'visible';
+    }
+});
+
+observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
 </script>
 </body>
 </html>
