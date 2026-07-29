@@ -13,10 +13,32 @@ IA / RAG: n8n + Groq LLM
 
  Guía para iniciar
 
- 1. Clonar e Iniciar
+# Clonar el repositorio
+
 ```bash
 git clone https://github.com/thiagoadorno06/proyecto_asistencias.git
-cd https://github.com/thiagoadorno06/proyecto_asistencias.git
+cd proyecto_asistencias
+```
 
-# Levantar todos los microservicios
+# Configuración
+
+> **Importante:** Este proyecto fue configurado para ejecutarse en mi servidor, por lo que el archivo `docker-compose.yml` utiliza rutas absolutas:
+
+```yaml
+build: /root/proyecto-asistencia/backend
+build: /root/proyecto-asistencia/frontend
+```
+
+Importante: Antes de ejecutar docker compose up --build -d, edite el archivo docker-compose.yml y reemplace las rutas:
+
+/root/proyecto-asistencia/backend
+/root/proyecto-asistencia/frontend
+
+por la ubicación donde clonó el repositorio en su computadora.
+
+# Levantar los servicios
+
+```bash
 docker compose up --build -d
+```
+
