@@ -1,18 +1,107 @@
-version: "3.8"
+volumes:
+  db_storage:
+  n8n_storage:
+  asistencias_storage:
+
+networks:
+  asistencias_net:
+    driver: bridge
 
 services:
-  db:
-    image: postgres:15
+  postgres:
+    image: postgres:16-alpine
+    container_name: n8n_postgres
+    restart: always
+    networks:
+      - asistencias_net
+    environment:
+      - POSTGRES_USER=n8n_user
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DB=n8n_db
+    volumes:
+      - db_storage:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n_user -d n8n_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres_asistencias:
+    image: postgres:16-alpine
     container_name: postgres_asistencias
     restart: always
+    networks:
+      - asistencias_net
     environment:
-      POSTGRES_DB: asistencias
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin123
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=admin123
+      - POSTGRES_DB=asistencias
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - asistencias_storage:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d asistencias"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
-volumes:
-  postgres_data:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n_core
+    restart: always
+    networks:
+      - asistencias_net
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_CORS_ENABLED=true
+      - N8N_CORS_ALLOWED_ORIGINS=*
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=n8n_db
+      - DB_POSTGRESDB_USER=n8n_user
+      - DB_POSTGRESDB_PASSWORD=admin123
+      - N8N_HOST=dietpi.local
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_SECURE_COOKIE=false
+      - WEBHOOK_URL=http://dietpi.local:5678/
+      - GENERIC_TIMEZONE=America/Argentina/Buenos_Aires
+      - NODE_TLS_REJECT_UNAUTHORIZED=0
+      - NODE_OPTIONS=--dns-result-order=ipv4first
+    volumes:
+      - n8n_storage:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build: /root/proyecto-asistencia/backend
+    container_name: backend_asistencias
+    restart: always
+    networks:
+      - asistencias_net
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=postgres_asistencias
+      - DB_PORT=5432
+      - DB_NAME=asistencias
+      - DB_USER=postgres
+      - DB_PASSWORD=admin123
+    depends_on:
+      postgres_asistencias:
+        condition: service_healthy
+
+  frontend:
+    build: /root/proyecto-asistencia/frontend
+    container_name: frontend_asistencias
+    restart: always
+    networks:
+      - asistencias_net
+    ports:
+      - "0.0.0.0:3000:80"
+    depends_on:
+      - backend

@@ -18,7 +18,7 @@ let intervalTimer = null;
 
 async function cargarClases() {
     try {
-        const res = await fetch(`http://192.168.0.100:8000/clases-activas-alumno/${usuario.id}`);
+        const res = await fetch(`http://${window.location.hostname}:8000/clases-activas-alumno/${usuario.id}`);
         const clases = await res.json();
         const container = document.getElementById("clases-container");
 
@@ -87,7 +87,7 @@ async function confirmarAsistencia(claseId) {
     const msgContainer = document.getElementById("mensaje-container");
 
     try {
-        const res = await fetch("http://192.168.0.100:8000/registrar-asistencia", {
+        const res = await fetch(`http://${window.location.hostname}:8000/registrar-asistencia`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

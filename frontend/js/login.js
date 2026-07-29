@@ -2,7 +2,7 @@ async function login() {
     const correo = document.getElementById("correo").value;
     const password = document.getElementById("password").value;
 
-    const response = await fetch("http://192.168.0.100:8000/login", {
+    const response = await fetch(`http://${window.location.hostname}:8000/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ correo, password })

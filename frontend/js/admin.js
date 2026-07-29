@@ -26,7 +26,7 @@ function mostrarTab(tab, el) {
 // ── CLASES ──────────────────────────────────────────
 
 async function cargarCarreras() {
-    const res = await fetch("http://192.168.0.100:8000/carreras");
+    const res = await fetch(`http://${window.location.hostname}:8000/carreras`);
     const carreras = await res.json();
     const sel = document.getElementById("select-carrera");
     carreras.forEach(c => sel.innerHTML += `<option value="${c.id}">${c.nombre}</option>`);
@@ -38,7 +38,7 @@ async function cargarCarreras() {
 async function cargarAnios() {
     const carreraId = document.getElementById("select-carrera").value;
     if (!carreraId) return;
-    const res = await fetch(`http://192.168.0.100:8000/anios/${carreraId}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/anios/${carreraId}`);
     const anios = await res.json();
     const sel = document.getElementById("select-anio");
     sel.innerHTML = '<option value="">Año</option>';
@@ -52,7 +52,7 @@ async function cargarAnios() {
 async function cargarCursos() {
     anioSeleccionado = document.getElementById("select-anio").value;
     if (!anioSeleccionado) return;
-    const res = await fetch(`http://192.168.0.100:8000/cursos/${anioSeleccionado}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/cursos/${anioSeleccionado}`);
     const cursos = await res.json();
     const sel = document.getElementById("select-curso");
     sel.innerHTML = '<option value="">Curso</option>';
@@ -65,7 +65,7 @@ async function cargarCursos() {
 async function cargarMaterias() {
     cursoSeleccionado = document.getElementById("select-curso").value;
     if (!cursoSeleccionado) return;
-    const res = await fetch(`http://192.168.0.100:8000/materias/${anioSeleccionado}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/materias/${anioSeleccionado}`);
     const materias = await res.json();
     const sel = document.getElementById("select-materia");
     sel.innerHTML = '<option value="">Materia</option>';
@@ -80,7 +80,7 @@ function habilitarBoton() {
 }
 
 async function iniciarClase() {
-    const res = await fetch(`http://192.168.0.100:8000/iniciar-clase?materia_id=${materiaSeleccionada}&curso_id=${cursoSeleccionado}`, {
+    const res = await fetch(`http://${window.location.hostname}:8000/iniciar-clase?materia_id=${materiaSeleccionada}&curso_id=${cursoSeleccionado}`, {
         method: "POST"
     });
     const data = await res.json();
@@ -92,12 +92,12 @@ async function iniciarClase() {
 }
 
 async function cerrarClase(claseId) {
-    await fetch(`http://192.168.0.100:8000/cerrar-clase/${claseId}`, { method: "POST" });
+    await fetch(`http://${window.location.hostname}:8000/cerrar-clase/${claseId}`, { method: "POST" });
     cargarClasesActivas();
 }
 
 async function verAsistencias(claseId, nombreMateria) {
-    const res = await fetch(`http://192.168.0.100:8000/asistencias/${claseId}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/asistencias/${claseId}`);
     const asistencias = await res.json();
     const container = document.getElementById("asistencias-container");
 
@@ -138,21 +138,21 @@ async function verAsistencias(claseId, nombreMateria) {
         </div>`;
 }
 
-// ── VISTA Y TEMPORIZADOR DE CLASES ACTIVAS CORREGIDO ──
-
 async function cargarClasesActivas() {
-    const res = await fetch("http://192.168.0.100:8000/clases-activas");
+    const res = await fetch(`http://${window.location.hostname}:8000/clases-activas`);
     const clases = await res.json();
     const container = document.getElementById("clases-activas");
 
-    if (!clases || clases.length === 0) {
+    if (clases.length === 0) {
         container.innerHTML = "<p class='empty-state'>No hay clases activas.</p>";
         return;
     }
 
     container.innerHTML = clases.map(clase => {
-        // Leemos segundos_restantes (o 900 de fallback)
-        const restantes = typeof clase.segundos_restantes === "number" ? clase.segundos_restantes : 900;
+        const fechaClase = new Date(clase.fecha);
+        const fin = new Date(fechaClase.getTime() + 15 * 60000);
+        const ahora = new Date();
+        const restantes = Math.max(0, Math.floor((fin - ahora) / 1000));
         const mins = Math.floor(restantes / 60).toString().padStart(2, "0");
         const segs = (restantes % 60).toString().padStart(2, "0");
 
@@ -163,7 +163,7 @@ async function cargarClasesActivas() {
                     <p>${clase.curso ? 'Curso ' + clase.curso : ''}</p>
                 </div>
                 <div class="clase-actions">
-                    <span class="timer" id="timer-${clase.id}" data-segundos="${restantes}">⏱ ${mins}:${segs}</span>
+                    <span class="timer" id="timer-${clase.id}">⏱ ${mins}:${segs}</span>
                     <span class="badge badge-blue">Activa</span>
                     <button class="btn-sm btn-info" onclick="verAsistencias(${clase.id}, '${clase.materia}')">Ver</button>
                     <button class="btn-sm btn-danger" onclick="cerrarClase(${clase.id})">Cerrar</button>
@@ -171,27 +171,22 @@ async function cargarClasesActivas() {
             </div>`;
     }).join("");
 
-    iniciarTimers();
+    iniciarTimers(clases);
 }
 
-function iniciarTimers() {
+function iniciarTimers(clases) {
     if (intervalTimer) clearInterval(intervalTimer);
-    
     intervalTimer = setInterval(() => {
-        const timers = document.querySelectorAll(".timer");
-        
-        timers.forEach(el => {
-            let segundos = parseInt(el.getAttribute("data-segundos"), 10);
-            if (isNaN(segundos)) segundos = 900;
-
-            if (segundos > 0) {
-                segundos--;
-                el.setAttribute("data-segundos", segundos);
-                
-                const mins = Math.floor(segundos / 60).toString().padStart(2, "0");
-                const segs = (segundos % 60).toString().padStart(2, "0");
-                el.textContent = `⏱ ${mins}:${segs}`;
-            } else {
+        clases.forEach(clase => {
+            const el = document.getElementById(`timer-${clase.id}`);
+            if (!el) return;
+            const fechaClase = new Date(clase.fecha);
+            const fin = new Date(fechaClase.getTime() + 15 * 60000);
+            const restantes = Math.max(0, Math.floor((fin - new Date()) / 1000));
+            const mins = Math.floor(restantes / 60).toString().padStart(2, "0");
+            const segs = (restantes % 60).toString().padStart(2, "0");
+            el.textContent = `⏱ ${mins}:${segs}`;
+            if (restantes === 0) {
                 clearInterval(intervalTimer);
                 cargarClasesActivas();
             }
@@ -204,7 +199,7 @@ function iniciarTimers() {
 async function cargarAniosAlumno() {
     const carreraId = document.getElementById("alumno-carrera").value;
     if (!carreraId) return;
-    const res = await fetch(`http://192.168.0.100:8000/anios/${carreraId}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/anios/${carreraId}`);
     const anios = await res.json();
     const sel = document.getElementById("alumno-anio");
     sel.innerHTML = '<option value="">Seleccioná un año</option>';
@@ -217,7 +212,7 @@ async function cargarAniosAlumno() {
 async function cargarCursosAlumno() {
     const anioId = document.getElementById("alumno-anio").value;
     if (!anioId) return;
-    const res = await fetch(`http://192.168.0.100:8000/cursos/${anioId}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/cursos/${anioId}`);
     const cursos = await res.json();
     const sel = document.getElementById("alumno-curso");
     sel.innerHTML = '<option value="">Seleccioná un curso</option>';
@@ -229,7 +224,7 @@ async function cargarCursosAlumno() {
 async function cargarMateriasAlumno() {
     const anioId = document.getElementById("alumno-anio").value;
     if (!anioId) return;
-    const res = await fetch(`http://192.168.0.100:8000/materias/${anioId}`);
+    const res = await fetch(`http://${window.location.hostname}:8000/materias/${anioId}`);
     const materias = await res.json();
     const container = document.getElementById("materias-checkboxes");
     container.innerHTML = materias.map(m => `
@@ -261,7 +256,7 @@ async function registrarAlumno() {
         return;
     }
 
-    const res = await fetch("http://192.168.0.100:8000/registrar-alumno", {
+    const res = await fetch(`http://${window.location.hostname}:8000/registrar-alumno`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nombre, correo, password, curso_id: parseInt(cursoId), materias: materiasSeleccionadas })
@@ -283,7 +278,7 @@ async function registrarAlumno() {
 }
 
 async function cargarAlumnos() {
-    const res = await fetch("http://192.168.0.100:8000/alumnos");
+    const res = await fetch(`http://${window.location.hostname}:8000/alumnos`);
     const alumnos = await res.json();
     const container = document.getElementById("lista-alumnos");
 
@@ -319,7 +314,7 @@ async function cargarAlumnos() {
 
 async function eliminarAlumno(id) {
     if (!confirm("¿Seguro que querés eliminar este alumno?")) return;
-    await fetch(`http://192.168.0.100:8000/eliminar-alumno/${id}`, { method: "DELETE" });
+    await fetch(`http://${window.location.hostname}:8000/eliminar-alumno/${id}`, { method: "DELETE" });
     cargarAlumnos();
 }
 
